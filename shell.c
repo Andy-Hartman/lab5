@@ -18,6 +18,9 @@ int validCommand = 0; /* Int used to track validity of command (0 = invalid, 1 =
 int found = 0; /* Int used to track status of command starting with char x for 'r x' input*/
 char inputBufferCopy[MAX_LINE];
 int fd; // Command history file descriptor
+mode_t permissions = S_IRUSR | S_IWUSR; // permissions (file owner read and write)
+char *pathname = "hartman.773.history.txt"; // command history file pathname
+    
 
 
 /* setup() reads the next command line string stored in inputBuffer, separating
@@ -199,32 +202,92 @@ int main(void)
     } 
 
 
-    /* Load in history file if there is one */
-
-    mode_t mode = S_IRUSR | S_IWUSR; // permissions (file owner read and write)
-    char *pathname = "/lab5/<hartman.773>.history"; // command history file pathname
+    /* Check if there is history file, if not, make one */
     
-    fd = creat(pathname, mode); // loads in history file or makes new one if there isn't one
+    fd = creat(pathname, permissions); // loads in history file or makes new one if there isn't one
 
     if (fd == -1) { // check returned value
 
-        printf("Creat() error!\n");
+        printf("creat() error!\n");
         exit(1);
-    }
+    } 
+
+    int closeVal = close(fd); // close file
+
+    if (closeVal == -1) { // check returned value
+
+        printf("Error closing file!\n");
+        exit(1);
+    } 
 
     /* Read file into history buffer */
 
-   // int bytesRead = read(fd, buffer, BUFFER_SIZE); // read file into buffer
+    fd = open(pathname, O_RDONLY, permissions);  // open file 
 
-    //if (bytesRead == -1) { // check returned value
+    if (fd == -1) { // check returned value
 
-        //printf("Error reading file!\n");
-        //exit(1);
-    //}
+        printf("open() error!\n");
+        exit(1);
+    }
+    char readInBuffer[MAX_LINE * 10];
+    int charsToRead = MAX_LINE * 10;
+    ssize_t charsRead = read(fd, readInBuffer, charsToRead); // read file into buffer
+
+    if (charsRead == -1) { // check returned value
+
+        printf("Error reading file!\n");
+        exit(1);
+    } 
+
+    closeVal = close(fd);
+
+    if (closeVal == -1) { // check returned value
+
+        printf("Error closing file!\n");
+        exit(1);
+    } 
 
     /* Need to separate commands, adjust numberOfCommands, bufferIndex and mostRecent vars*/
 
-    /* examine every character in the inputBuffer */
+
+    int commandStart = 0; // index of start of command
+    for (int i = 0; i < BUFFER_SIZE; i++) {
+                switch (readInBuffer[i]){    
+                case ' ':
+                    if ((i + 1) < BUFFER_SIZE) { // check to prevent out of bounds
+
+                        if (readInBuffer[i + 1] == ' ') { // if two spaces, end of command. Add to buffer
+
+                            char temp[i - commandStart + 1]; // create temporary container
+                            readInBuffer[i] = '\0'; // add null termninator
+                            strcpy(temp, readInBuffer); // copy into temp
+                            buffer[bufferIndex] = malloc(strlen(temp) + 1); /* Creates space in buffer to copy command */
+                            memcpy(buffer[bufferIndex], temp, strlen(temp) + 1); /* Copies command from temp into buffer */
+                            mostRecent = bufferIndex; /* Most recent command = one just added @bufferIndex */
+                            bufferIndex ++;
+                            numberOfCommands ++;
+
+                        }
+                        /* Skip to next command if there is one */
+
+                        for (int k = i + 1; k < BUFFER_SIZE; k++){
+
+                            if ((k + 1) < BUFFER_SIZE) { // check to prevent out of bounds
+
+                                if (k + 1 != ' ') { // start of next command
+
+                                    commandStart = k + 1;
+                                    k = BUFFER_SIZE; // break from loop
+                                }
+                            } else { // end of commands
+
+                                i = BUFFER_SIZE; // break from loop
+                            }
+
+                        }
+                    }
+                }
+        }
             
 
     while (1){            /* Program terminates normally inside setup */
@@ -298,14 +361,35 @@ int main(void)
                 }
 
                 /* Write updated command history to history file */
+                
+                /* Open file before writing */
 
-                int writtenBytes = write(fd, buffer, BUFFER_SIZE);
+                fd = open(pathname, O_WRONLY, permissions); 
 
-                if (writtenBytes == -1) { // check returned value
+                if (fd == -1) { // check returned value
+
+                    printf("open() error!\n");
+                    exit(1);
+                }
+
+                int numChars = sizeof(buffer[mostRecent]) / sizeof(char); // calculates number of chars to write
+                ssize_t writtenChars = write(fd, buffer[mostRecent], numChars); // writes command to file
+
+                if (writtenChars == -1) { // check returned value
 
                     printf("Error writing to history file!\n");
                     exit(1);
-                }
+                } 
+
+                
+                int closeVal = close(fd);
+
+                if (closeVal == -1) { // check returned value
+
+                    printf("Error closing file!\n");
+                    exit(1);
+                } 
+                
             }
         }
     }
