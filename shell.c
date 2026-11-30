@@ -4,9 +4,11 @@
 #include <sys/wait.h>
 #include <signal.h>
 #include <string.h>
+#include<sys/stat.h>
+#include<fcntl.h>
 
 #define MAX_LINE 80 /* 80 chars per line, per command, should be enough. */
-#define BUFFER_SIZE 50 
+#define BUFFER_SIZE 800 
 static char* buffer[BUFFER_SIZE]; /** Data structure that stores 10 most recent commands */
 int bufferIndex = 0; /* Index of where to place next command in buffer */
 int mostRecent = 0; /* Index of most recent command saved in buffer */
@@ -15,7 +17,7 @@ int sig = 0; /* Int used to track status of signal, if 1, signal was just trigge
 int validCommand = 0; /* Int used to track validity of command (0 = invalid, 1 = valid)*/
 int found = 0; /* Int used to track status of command starting with char x for 'r x' input*/
 char inputBufferCopy[MAX_LINE];
-
+int fd; // Command history file descriptor
 
 
 /* setup() reads the next command line string stored in inputBuffer, separating
@@ -197,6 +199,34 @@ int main(void)
     } 
 
 
+    /* Load in history file if there is one */
+
+    mode_t mode = S_IRUSR | S_IWUSR; // permissions (file owner read and write)
+    char *pathname = "/lab5/<hartman.773>.history"; // command history file pathname
+    
+    fd = creat(pathname, mode); // loads in history file or makes new one if there isn't one
+
+    if (fd == -1) { // check returned value
+
+        printf("Creat() error!\n");
+        exit(1);
+    }
+
+    /* Read file into history buffer */
+
+   // int bytesRead = read(fd, buffer, BUFFER_SIZE); // read file into buffer
+
+    //if (bytesRead == -1) { // check returned value
+
+        //printf("Error reading file!\n");
+        //exit(1);
+    //}
+
+    /* Need to separate commands, adjust numberOfCommands, bufferIndex and mostRecent vars*/
+
+    /* examine every character in the inputBuffer */
+            
+
     while (1){            /* Program terminates normally inside setup */
         background = 0;
         printf("COMMAND->");
@@ -265,6 +295,16 @@ int main(void)
                     memcpy(buffer[bufferIndex], inputBufferCopy, strlen(inputBufferCopy) + 1); /* Copies command into buffer */
                     mostRecent = bufferIndex; /* Most recent command = one just added @bufferIndex */
                     bufferIndex ++;
+                }
+
+                /* Write updated command history to history file */
+
+                int writtenBytes = write(fd, buffer, BUFFER_SIZE);
+
+                if (writtenBytes == -1) { // check returned value
+
+                    printf("Error writing to history file!\n");
+                    exit(1);
                 }
             }
         }
