@@ -252,42 +252,51 @@ int main(void)
 
     int commandStart = 0; // index of start of command
     for (int i = 0; i < BUFFER_SIZE; i++) {
-                switch (readInBuffer[i]){    
-                case ' ':
-                    if ((i + 1) < BUFFER_SIZE) { // check to prevent out of bounds
 
-                        if (readInBuffer[i + 1] == ' ') { // if two spaces, end of command. Add to buffer
 
-                            char temp[i - commandStart + 1]; // create temporary container
-                            readInBuffer[i] = '\0'; // add null termninator
-                            strcpy(temp, readInBuffer); // copy into temp
-                            buffer[bufferIndex] = malloc(strlen(temp) + 1); /* Creates space in buffer to copy command */
-                            memcpy(buffer[bufferIndex], temp, strlen(temp) + 1); /* Copies command from temp into buffer */
-                            mostRecent = bufferIndex; /* Most recent command = one just added @bufferIndex */
-                            bufferIndex ++;
-                            numberOfCommands ++;
+        if (readInBuffer[i] == ' ') {
 
-                        }
-                        /* Skip to next command if there is one */
+            printf("Found empty space!\n");
 
-                        for (int k = i + 1; k < BUFFER_SIZE; k++){
+            if ((i + 1) < BUFFER_SIZE) { // check to prevent out of bounds
 
-                            if ((k + 1) < BUFFER_SIZE) { // check to prevent out of bounds
+                printf("Entering (i + 1) < BUFFER_SIZE!\n");
 
-                                if (k + 1 != ' ') { // start of next command
+                if (readInBuffer[i + 1] == ' ') { // if two spaces, end of command. Add to buffer
 
-                                    commandStart = k + 1;
-                                    k = BUFFER_SIZE; // break from loop
-                                }
-                            } else { // end of commands
+                    printf("Entering two spaces! i index: %d\n", i);
 
-                                i = BUFFER_SIZE; // break from loop
+                    char temp[i - commandStart + 1]; // create temporary container
+                    readInBuffer[i] = '\0'; // add null termninator
+                    strcpy(temp, readInBuffer); // copy into temp
+                    buffer[bufferIndex] = malloc(strlen(temp) + 1); /* Creates space in buffer to copy command */
+                    memcpy(buffer[bufferIndex], temp, strlen(temp) + 1); /* Copies command from temp into buffer */
+                    mostRecent = bufferIndex; /* Most recent command = one just added @bufferIndex */
+                    bufferIndex ++;
+                    numberOfCommands ++;
+
+                    /* Skip to next command if there is one */
+
+                    for (int k = i + 1; k < BUFFER_SIZE; k++){
+
+                        if ((k + 1) < BUFFER_SIZE) { // check to prevent out of bounds
+
+                            if (readInBuffer[k + 1] != ' ') { // start of next command
+
+                                commandStart = k + 1;
+                                k = BUFFER_SIZE; // break from loop
+                                printf("Next command at index: %d\n", commandStart);
                             }
+                        } else { // end of commands
 
+                            i = BUFFER_SIZE; // break from loop
                         }
-                    }
+
+                    } 
                 }
+            }
         }
+    }
             
 
     while (1){            /* Program terminates normally inside setup */
@@ -372,16 +381,28 @@ int main(void)
                     exit(1);
                 }
 
-                int numChars = sizeof(buffer[mostRecent]) / sizeof(char); // calculates number of chars to write
-                ssize_t writtenChars = write(fd, buffer[mostRecent], numChars); // writes command to file
+                char nullTerm[2] = "\0";
+                for (int i = 0; i <= mostRecent; i++) {
 
-                if (writtenChars == -1) { // check returned value
+                    int numChars = sizeof(buffer[i]) / sizeof(char); // calculates number of chars to write
+                    ssize_t writtenChars = write(fd, buffer[i], numChars); // writes command to file
 
-                    printf("Error writing to history file!\n");
-                    exit(1);
-                } 
+                    if (writtenChars == -1) { // check returned value
 
-                
+                        printf("Error writing to history file!\n");
+                        exit(1);
+                    } 
+
+                    writtenChars = write(fd, nullTerm, 2); // writes null terminator to file
+
+                    if (writtenChars == -1) { // check returned value
+
+                        printf("Error writing to history file!\n");
+                        exit(1);
+                    } 
+
+                }
+            
                 int closeVal = close(fd);
 
                 if (closeVal == -1) { // check returned value
